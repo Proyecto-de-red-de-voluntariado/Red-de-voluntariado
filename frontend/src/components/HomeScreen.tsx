@@ -8,9 +8,10 @@ import { Calendar, MapPin, Users, Clock, Leaf, TreePine, Recycle, Droplets } fro
 interface HomeScreenProps {
   userType: 'volunteer' | 'ngo';
   onTabChange: (tab: string) => void;
+  userData?: any;
 }
 
-export function HomeScreen({ userType, onTabChange }: HomeScreenProps) {
+export function HomeScreen({ userType, onTabChange, userData }: HomeScreenProps) {
   const upcomingEvents = [
     {
       id: 1,
@@ -70,7 +71,7 @@ export function HomeScreen({ userType, onTabChange }: HomeScreenProps) {
       {/* Welcome Section */}
       <div className="bg-gradient-to-r from-primary to-green-600 rounded-xl p-6 text-white">
         <h2 className="text-xl font-semibold mb-2">
-          {userType === 'volunteer' ? '¡Hola, Voluntario!' : '¡Hola, Organización!'}
+          {userType === 'volunteer' ? `¡Hola, ${userData?.email || 'Voluntario'}!` : '¡Hola, Organización!'}
         </h2>
         <p className="opacity-90 mb-4">
           {userType === 'volunteer' 
@@ -80,15 +81,15 @@ export function HomeScreen({ userType, onTabChange }: HomeScreenProps) {
         </p>
         <div className="flex space-x-4">
           <div className="text-center">
-            <div className="text-2xl font-bold">127</div>
+            <div className="text-2xl font-bold">{userType === 'volunteer' ? '0' : '127'}</div>
             <div className="text-sm opacity-80">Puntos</div>
           </div>
           <div className="text-center">
-            <div className="text-2xl font-bold">8</div>
+            <div className="text-2xl font-bold">{userType === 'volunteer' ? '0' : '8'}</div>
             <div className="text-sm opacity-80">Eventos</div>
           </div>
           <div className="text-center">
-            <div className="text-2xl font-bold">3</div>
+            <div className="text-2xl font-bold">{userType === 'volunteer' ? '0' : '3'}</div>
             <div className="text-sm opacity-80">Insignias</div>
           </div>
         </div>

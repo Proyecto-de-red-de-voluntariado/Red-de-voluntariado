@@ -9,6 +9,7 @@ import { OrgsModule } from './orgs/orgs.module';
 import { ProjectsModule } from './projects/projects.module';
 import { MailerModule } from './mailer/mailer.module';
 import { CertificatesModule } from './certificates/certificates.module';
+import { EnrollmentsModule } from './enrollments/enrollments.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { CertificatesModule } from './certificates/certificates.module';
     ProjectsModule,
     MailerModule,
   CertificatesModule,
+  EnrollmentsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

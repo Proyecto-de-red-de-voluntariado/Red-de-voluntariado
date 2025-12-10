@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import React, { useState, lazy, Suspense } from 'react';
 import { AuthScreen } from './components/AuthScreen';
 import { VolunteerProfileSetup } from './components/VolunteerProfileSetup';
 import { HomeScreen } from './components/HomeScreen';
@@ -10,6 +10,13 @@ import { ProfileScreen } from './components/ProfileScreen';
 import { BottomNavigation } from './components/BottomNavigation';
 import { Button } from './components/ui/button';
 import { LogOut } from 'lucide-react';
+
+// Cargar el dashboard de ONG de forma perezosa (soporta export por defecto o nombrado)
+const NGODashboard = lazy(() =>
+  import('./components/NGODashboard').then((mod) => ({
+    default: (mod as any).NGODashboard ?? (mod as any).default ?? mod,
+  }))
+);
 
 export default function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -51,13 +58,16 @@ export default function App() {
   const renderContent = () => {
     // Si es una ONG, mostrar el dashboard en lugar del HomeScreen
     if (userType === 'ngo' && currentTab === 'home') {
-      const { NGODashboard } = require('./components/NGODashboard');
-      return <NGODashboard />;
+      return (
+        <Suspense fallback={<div>Loading...</div>}>
+          <NGODashboard />
+        </Suspense>
+      );
     }
 
     switch (currentTab) {
       case 'home':
-        return <HomeScreen userType={userType} onTabChange={setCurrentTab} />;
+        return <HomeScreen userType={userType} onTabChange={setCurrentTab} userData={userData} />;
       case 'explore':
         return <ExploreScreen />;
       case 'create':
@@ -65,7 +75,7 @@ export default function App() {
       case 'achievements':
         return <AchievementsScreen />;
       case 'forum':
-        return <ForumScreen />;
+        return <ForumScreen userType={userType} />;
       case 'profile':
         return <ProfileScreen userType={userType} />;
       default:
@@ -115,7 +125,7 @@ export default function App() {
       </main>
 
       {/* Bottom Navigation */}
-      <BottomNavigation currentTab={currentTab} onTabChange={setCurrentTab} />
+      <BottomNavigation currentTab={currentTab} onTabChange={setCurrentTab} userType={userType} />
     </div>
   );
 }

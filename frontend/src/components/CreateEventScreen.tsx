@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { apiRequest } from '../utils/api';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -174,10 +175,52 @@ export function CreateEventScreen({ userType }: CreateEventScreenProps) {
   };
 
   const handleSubmit = () => {
-    console.log('Event created:', eventData);
-    console.log('Certificate settings:', certificateSettings);
-    // Here you would typically save the event and certificate settings
-    alert('¡Evento creado exitosamente con configuración de certificados!');
+    // Crear el evento en el backend
+    (async () => {
+      try {
+        // Validación mínima
+        if (!eventData.title || !eventData.description || !eventData.location || !eventData.date) {
+          alert('Por favor completa los campos obligatorios: título, descripción, fecha y ubicación.');
+          return;
+        }
+
+        const payload = {
+          title: eventData.title,
+          description: eventData.description,
+          location: eventData.location,
+          startDate: eventData.date,
+          endDate: eventData.date,
+          volunteersNeeded: parseInt(eventData.maxVolunteers as unknown as string) || 1,
+          category: eventData.category || 'cleanup'
+        };
+
+        await apiRequest('/projects', {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+
+        // Reset form
+        setEventData({
+          title: '',
+          description: '',
+          category: '',
+          date: '',
+          time: '',
+          duration: '',
+          location: '',
+          address: '',
+          maxVolunteers: '',
+          difficulty: '',
+          requirements: '',
+          materials: ''
+        });
+        setCertificateSettings(prev => ({ ...prev, templates: [] }));
+        alert('¡Evento creado exitosamente con configuración de certificados!');
+      } catch (err: any) {
+        console.error('Error creando evento:', err);
+        alert(err?.message || 'Error al crear el evento');
+      }
+    })();
   };
 
   if (userType === 'volunteer') {

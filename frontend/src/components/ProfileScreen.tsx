@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { apiRequest } from '../utils/api';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -22,62 +23,130 @@ interface ProfileScreenProps {
 export function ProfileScreen({ userType }: ProfileScreenProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [activeTab, setActiveTab] = useState('profile');
+  const [formData, setFormData] = useState<any>(null);
 
-  const volunteerProfile = {
-    name: 'María González',
-    email: 'maria.gonzalez@email.com',
-    phone: '+598 99 123 456',
-    location: 'Montevideo, Uruguay',
-    bio: 'Apasionada por el medio ambiente y la conservación. Me encanta participar en actividades de limpieza de playas y reforestación urbana.',
-    joinDate: 'Septiembre 2024',
-    totalHours: 67,
-    eventsCompleted: 8,
-    points: 127,
-    interests: ['Limpieza de playas', 'Reforestación', 'Educación ambiental'],
+  const [profile, setProfile] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        setLoading(true);
+        // Primero obtenemos info básica del token
+        const me = await apiRequest('/auth/me');
+        if (!mounted) return;
+
+        if (me.role === 'volunteer') {
+          const v = await apiRequest('/volunteers/me');
+          if (!mounted) return;
+          setProfile(v);
+        } else if (me.role === 'ong') {
+          const o = await apiRequest('/orgs/me');
+          if (!mounted) return;
+          setProfile(o);
+        } else {
+          setProfile(me);
+        }
+      } catch (err) {
+        console.error('No se pudo cargar el perfil:', err);
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    })();
+
+    return () => { mounted = false; };
+  }, []);
+
+  const handleStartEdit = () => {
+    // Inicializar formData desde profile
+    setFormData(profile);
+    setIsEditing(true);
+  };
+
+  const handleSave = async () => {
+    try {
+      if (!formData) return;
+      if (userType === 'volunteer') {
+        // Only send allowed fields for UpdateVolunteerDto
+        const payload: any = {};
+        if (formData.name) payload.name = formData.name;
+        if (formData.lastName) payload.lastName = formData.lastName;
+        if (formData.phone) payload.phone = formData.phone;
+        if (formData.skills) payload.skills = typeof formData.skills === 'string' ? formData.skills : (Array.isArray(formData.skills) ? formData.skills.join(', ') : String(formData.skills));
+        if (formData.availability) payload.availability = typeof formData.availability === 'string' ? formData.availability : JSON.stringify(formData.availability);
+
+        const updated = await apiRequest('/volunteers/me', { method: 'PUT', body: JSON.stringify(payload) });
+        setProfile(updated);
+      } else {
+        // Org update: map form fields to UpdateOrgDto
+        const payload: any = {};
+        if (formData.organizationName) payload.name = formData.organizationName;
+        if (formData.mission) payload.description = formData.mission;
+        if (formData.phone) payload.phone = formData.phone;
+        if (formData.website) payload.website = formData.website;
+        if (formData.address) payload.city = formData.address;
+        if (formData.country) payload.country = formData.country;
+
+        const updated = await apiRequest('/orgs/me', { method: 'PUT', body: JSON.stringify(payload) });
+        setProfile(updated);
+      }
+      setIsEditing(false);
+      alert('Perfil actualizado exitosamente');
+    } catch (err: any) {
+      console.error('Error guardando perfil:', err);
+      alert(err?.message || 'Error al guardar el perfil');
+    }
+  };
+
+  if (loading) {
+    return <div>Cargando perfil...</div>;
+  }
+
+  // fallback con valores por defecto para evitar campos vacíos
+  const defaults = {
+    name: '',
+    email: '',
+    phone: '',
+    location: '',
+    bio: '',
+    joinDate: '',
+    totalHours: 0,
+    eventsCompleted: 0,
+    points: 0,
+    interests: [],
     availability: {
-      monday: true,
+      monday: false,
       tuesday: false,
-      wednesday: true,
+      wednesday: false,
       thursday: false,
-      friday: true,
-      saturday: true,
-      sunday: true
+      friday: false,
+      saturday: false,
+      sunday: false
     },
-    preferredTimes: ['Mañana', 'Tarde'],
-    skills: ['Fotografía', 'Educación', 'Organización de grupos'],
-    emergencyContact: {
-      name: 'Carlos González',
-      phone: '+598 99 654 321',
-      relation: 'Hermano'
-    }
+    preferredTimes: [],
+    skills: [],
+    emergencyContact: { name: '', phone: '', relation: '' },
+    // ONG defaults
+    organizationName: '',
+    website: '',
+    address: '',
+    mission: '',
+    eventsCreated: 0,
+    totalVolunteers: 0,
+    rating: 0,
+    areas: [],
+    contactPerson: { name: '', position: '', email: '' }
   };
 
-  const ngoProfile = {
-    organizationName: 'EcoUruguay',
-    email: 'contacto@ecouruguay.org',
-    phone: '+598 2 123 4567',
-    website: 'www.ecouruguay.org',
-    address: 'Av. 18 de Julio 1234, Montevideo',
-    mission: 'Promover la conservación del medio ambiente a través del voluntariado y la educación ambiental en Uruguay.',
-    foundedYear: '2018',
-    eventsCreated: 24,
-    totalVolunteers: 156,
-    rating: 4.8,
-    areas: ['Limpieza costera', 'Conservación marina', 'Educación ambiental'],
-    certifications: ['ISO 14001', 'Certificación B Corp'],
-    contactPerson: {
-      name: 'Dr. Roberto Silva',
-      position: 'Director Ejecutivo',
-      email: 'roberto@ecouruguay.org'
-    }
-  };
+  const safeProfile = { ...defaults, ...(profile || {}) };
 
-  const profile = userType === 'volunteer' ? volunteerProfile : ngoProfile;
-
-  const handleSave = () => {
-    setIsEditing(false);
-    // Here you would save the profile data
-    alert('Perfil actualizado exitosamente');
+  const getInitials = () => {
+    const source = userType === 'volunteer' ? (safeProfile.name || safeProfile.email || '') : (safeProfile.organizationName || safeProfile.email || '');
+    const parts = source.split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return userType === 'volunteer' ? 'U' : 'O';
+    if (parts.length === 1) return parts[0].slice(0,2).toUpperCase();
+    return (parts[0][0] + parts[1][0]).toUpperCase();
   };
 
   return (
@@ -86,10 +155,10 @@ export function ProfileScreen({ userType }: ProfileScreenProps) {
       <Card>
         <CardContent className="p-6">
           <div className="flex items-start space-x-4">
-            <div className="relative">
+              <div className="relative">
               <Avatar className="h-20 w-20">
                 <AvatarFallback className="bg-primary text-white text-xl">
-                  {userType === 'volunteer' ? 'MG' : 'EU'}
+                  {getInitials()}
                 </AvatarFallback>
               </Avatar>
               {isEditing && (
@@ -103,15 +172,15 @@ export function ProfileScreen({ userType }: ProfileScreenProps) {
               <div className="flex items-center justify-between">
                 <div>
                   <h2 className="text-xl font-semibold">
-                    {userType === 'volunteer' ? profile.name : profile.organizationName}
+                    {userType === 'volunteer' ? safeProfile.name : safeProfile.organizationName}
                   </h2>
                   <p className="text-muted-foreground">
-                    {userType === 'volunteer' ? profile.location : 'Organización sin fines de lucro'}
+                    {userType === 'volunteer' ? safeProfile.location : 'Organización sin fines de lucro'}
                   </p>
                 </div>
                 <Button
                   variant={isEditing ? "default" : "outline"}
-                  onClick={isEditing ? handleSave : () => setIsEditing(true)}
+                  onClick={isEditing ? handleSave : handleStartEdit}
                 >
                   {isEditing ? (
                     'Guardar cambios'
@@ -126,7 +195,7 @@ export function ProfileScreen({ userType }: ProfileScreenProps) {
               
               <div className="mt-2">
                 <p className="text-sm text-muted-foreground">
-                  {userType === 'volunteer' ? profile.bio : profile.mission}
+                  {userType === 'volunteer' ? safeProfile.bio : safeProfile.mission}
                 </p>
               </div>
 
@@ -134,32 +203,32 @@ export function ProfileScreen({ userType }: ProfileScreenProps) {
                 {userType === 'volunteer' ? (
                   <>
                     <div className="text-center">
-                      <div className="text-lg font-semibold text-primary">{profile.points}</div>
+                      <div className="text-lg font-semibold text-primary">{safeProfile.points}</div>
                       <div className="text-xs text-muted-foreground">Puntos</div>
                     </div>
                     <div className="text-center">
-                      <div className="text-lg font-semibold text-primary">{profile.eventsCompleted}</div>
+                      <div className="text-lg font-semibold text-primary">{safeProfile.eventsCompleted}</div>
                       <div className="text-xs text-muted-foreground">Eventos</div>
                     </div>
                     <div className="text-center">
-                      <div className="text-lg font-semibold text-primary">{profile.totalHours}h</div>
+                      <div className="text-lg font-semibold text-primary">{safeProfile.totalHours}h</div>
                       <div className="text-xs text-muted-foreground">Horas</div>
                     </div>
                   </>
                 ) : (
                   <>
                     <div className="text-center">
-                      <div className="text-lg font-semibold text-primary">{profile.eventsCreated}</div>
+                      <div className="text-lg font-semibold text-primary">{safeProfile.eventsCreated}</div>
                       <div className="text-xs text-muted-foreground">Eventos</div>
                     </div>
                     <div className="text-center">
-                      <div className="text-lg font-semibold text-primary">{profile.totalVolunteers}</div>
+                      <div className="text-lg font-semibold text-primary">{safeProfile.totalVolunteers}</div>
                       <div className="text-xs text-muted-foreground">Voluntarios</div>
                     </div>
                     <div className="text-center">
                       <div className="flex items-center">
                         <Star className="h-4 w-4 fill-yellow-400 text-yellow-400 mr-1" />
-                        <span className="text-lg font-semibold text-primary">{profile.rating}</span>
+                        <span className="text-lg font-semibold text-primary">{safeProfile.rating}</span>
                       </div>
                       <div className="text-xs text-muted-foreground">Rating</div>
                     </div>
@@ -214,46 +283,51 @@ export function ProfileScreen({ userType }: ProfileScreenProps) {
                       <Label htmlFor="name">Nombre completo</Label>
                       <Input
                         id="name"
-                        value={profile.name}
+                        value={isEditing ? (formData?.name || '') : (safeProfile.name || '')}
                         disabled={!isEditing}
                         className={isEditing ? '' : 'bg-muted'}
+                        onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
                       />
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="email">Email</Label>
                       <Input
                         id="email"
-                        value={profile.email}
+                        value={isEditing ? (formData?.email || '') : (safeProfile.email || '')}
                         disabled={!isEditing}
                         className={isEditing ? '' : 'bg-muted'}
+                        onChange={(e) => setFormData(prev => ({ ...prev, email: e.target.value }))}
                       />
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="phone">Teléfono</Label>
                       <Input
                         id="phone"
-                        value={profile.phone}
+                        value={isEditing ? (formData?.phone || '') : (safeProfile.phone || '')}
                         disabled={!isEditing}
                         className={isEditing ? '' : 'bg-muted'}
+                        onChange={(e) => setFormData(prev => ({ ...prev, phone: e.target.value }))}
                       />
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="location">Ubicación</Label>
                       <Input
                         id="location"
-                        value={profile.location}
+                        value={isEditing ? (formData?.location || '') : (safeProfile.location || '')}
                         disabled={!isEditing}
                         className={isEditing ? '' : 'bg-muted'}
+                        onChange={(e) => setFormData(prev => ({ ...prev, location: e.target.value }))}
                       />
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="bio">Biografía</Label>
                       <Textarea
                         id="bio"
-                        value={profile.bio}
+                        value={isEditing ? (formData?.bio || '') : (safeProfile.bio || '')}
                         disabled={!isEditing}
                         className={isEditing ? '' : 'bg-muted'}
                         rows={3}
+                        onChange={(e) => setFormData(prev => ({ ...prev, bio: e.target.value }))}
                       />
                     </div>
                   </div>
@@ -267,7 +341,7 @@ export function ProfileScreen({ userType }: ProfileScreenProps) {
                 </CardHeader>
                 <CardContent>
                   <div className="flex flex-wrap gap-2">
-                    {profile.interests.map((interest) => (
+                    {(safeProfile.interests || []).map((interest) => (
                       <Badge key={interest} variant="secondary">
                         {interest}
                       </Badge>
@@ -288,7 +362,7 @@ export function ProfileScreen({ userType }: ProfileScreenProps) {
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="grid grid-cols-2 gap-3">
-                    {Object.entries(profile.availability).map(([day, available]) => (
+                    {Object.entries(safeProfile.availability || {}).map(([day, available]) => (
                       <div key={day} className="flex items-center justify-between">
                         <span className="capitalize">{
                           day === 'monday' ? 'Lunes' :
@@ -306,7 +380,7 @@ export function ProfileScreen({ userType }: ProfileScreenProps) {
                   <div className="space-y-2">
                     <Label>Horarios preferidos</Label>
                     <div className="flex space-x-2">
-                      {profile.preferredTimes.map((time) => (
+                      {(safeProfile.preferredTimes || []).map((time) => (
                         <Badge key={time} variant="outline">
                           {time}
                         </Badge>
@@ -326,7 +400,7 @@ export function ProfileScreen({ userType }: ProfileScreenProps) {
                     <Label htmlFor="emergency-name">Nombre</Label>
                     <Input
                       id="emergency-name"
-                      value={profile.emergencyContact.name}
+                      value={safeProfile.emergencyContact?.name}
                       disabled={!isEditing}
                       className={isEditing ? '' : 'bg-muted'}
                     />
@@ -335,7 +409,7 @@ export function ProfileScreen({ userType }: ProfileScreenProps) {
                     <Label htmlFor="emergency-phone">Teléfono</Label>
                     <Input
                       id="emergency-phone"
-                      value={profile.emergencyContact.phone}
+                      value={safeProfile.emergencyContact?.phone}
                       disabled={!isEditing}
                       className={isEditing ? '' : 'bg-muted'}
                     />
@@ -344,7 +418,7 @@ export function ProfileScreen({ userType }: ProfileScreenProps) {
                     <Label htmlFor="emergency-relation">Relación</Label>
                     <Input
                       id="emergency-relation"
-                      value={profile.emergencyContact.relation}
+                      value={safeProfile.emergencyContact?.relation}
                       disabled={!isEditing}
                       className={isEditing ? '' : 'bg-muted'}
                     />
@@ -364,46 +438,51 @@ export function ProfileScreen({ userType }: ProfileScreenProps) {
                     <Label htmlFor="org-name">Nombre de la organización</Label>
                     <Input
                       id="org-name"
-                      value={profile.organizationName}
+                      value={isEditing ? (formData?.organizationName || '') : (safeProfile.organizationName || '')}
                       disabled={!isEditing}
                       className={isEditing ? '' : 'bg-muted'}
+                      onChange={(e) => setFormData(prev => ({ ...prev, organizationName: e.target.value }))}
                     />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="org-email">Email</Label>
                     <Input
                       id="org-email"
-                      value={profile.email}
+                      value={isEditing ? (formData?.email || '') : (safeProfile.email || '')}
                       disabled={!isEditing}
                       className={isEditing ? '' : 'bg-muted'}
+                      onChange={(e) => setFormData(prev => ({ ...prev, email: e.target.value }))}
                     />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="org-website">Sitio web</Label>
                     <Input
                       id="org-website"
-                      value={profile.website}
+                      value={isEditing ? (formData?.website || '') : (safeProfile.website || '')}
                       disabled={!isEditing}
                       className={isEditing ? '' : 'bg-muted'}
+                      onChange={(e) => setFormData(prev => ({ ...prev, website: e.target.value }))}
                     />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="org-address">Dirección</Label>
                     <Input
                       id="org-address"
-                      value={profile.address}
+                      value={isEditing ? (formData?.address || '') : (safeProfile.address || '')}
                       disabled={!isEditing}
                       className={isEditing ? '' : 'bg-muted'}
+                      onChange={(e) => setFormData(prev => ({ ...prev, address: e.target.value }))}
                     />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="org-mission">Misión</Label>
                     <Textarea
                       id="org-mission"
-                      value={profile.mission}
+                      value={isEditing ? (formData?.mission || '') : (safeProfile.mission || '')}
                       disabled={!isEditing}
                       className={isEditing ? '' : 'bg-muted'}
                       rows={3}
+                      onChange={(e) => setFormData(prev => ({ ...prev, mission: e.target.value }))}
                     />
                   </div>
                 </CardContent>
@@ -416,7 +495,7 @@ export function ProfileScreen({ userType }: ProfileScreenProps) {
                 </CardHeader>
                 <CardContent>
                   <div className="flex flex-wrap gap-2">
-                    {profile.areas.map((area) => (
+                    {(safeProfile.areas || []).map((area) => (
                       <Badge key={area} variant="secondary">
                         {area}
                       </Badge>
@@ -435,7 +514,7 @@ export function ProfileScreen({ userType }: ProfileScreenProps) {
                     <Label htmlFor="contact-name">Nombre</Label>
                     <Input
                       id="contact-name"
-                      value={profile.contactPerson.name}
+                      value={safeProfile.contactPerson?.name}
                       disabled={!isEditing}
                       className={isEditing ? '' : 'bg-muted'}
                     />
@@ -444,7 +523,7 @@ export function ProfileScreen({ userType }: ProfileScreenProps) {
                     <Label htmlFor="contact-position">Cargo</Label>
                     <Input
                       id="contact-position"
-                      value={profile.contactPerson.position}
+                      value={safeProfile.contactPerson?.position}
                       disabled={!isEditing}
                       className={isEditing ? '' : 'bg-muted'}
                     />
@@ -453,7 +532,7 @@ export function ProfileScreen({ userType }: ProfileScreenProps) {
                     <Label htmlFor="contact-email">Email</Label>
                     <Input
                       id="contact-email"
-                      value={profile.contactPerson.email}
+                      value={safeProfile.contactPerson?.email}
                       disabled={!isEditing}
                       className={isEditing ? '' : 'bg-muted'}
                     />
@@ -644,6 +723,25 @@ export function ProfileScreen({ userType }: ProfileScreenProps) {
                   Cerrar sesión
                 </Button>
               </div>
+            </CardContent>
+          </Card>
+
+          {/* Soporte */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Soporte Técnico</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <p className="text-sm text-muted-foreground">
+                Si tienes problemas técnicos como certificados mal generados, reporta un ticket.
+              </p>
+              <Button 
+                variant="outline" 
+                className="w-full"
+                onClick={() => window.open('https://aldair45612358-1765256666508.atlassian.net/jira/servicedesk/projects/SOP/customers', '_blank')}
+              >
+                Reportar Problema en Jira
+              </Button>
             </CardContent>
           </Card>
         </TabsContent>

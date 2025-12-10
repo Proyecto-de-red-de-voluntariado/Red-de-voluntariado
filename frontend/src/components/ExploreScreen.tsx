@@ -18,12 +18,15 @@ export function ExploreScreen() {
   const [events, setEvents] = useState<any[]>([]);
   const [loadingEvents, setLoadingEvents] = useState(false);
   const [errorEvents, setErrorEvents] = useState<string | null>(null);
+  const [enrollingEventId, setEnrollingEventId] = useState<number | null>(null);
 
   useEffect(() => {
     setLoadingEvents(true);
     apiRequest('/projects')
       .then((data) => {
-        setEvents(Array.isArray(data) ? data : []);
+          // El backend devuelve { data, meta } — usar data.data cuando exista
+          const projects = Array.isArray(data) ? data : (data?.data ?? []);
+          setEvents(projects);
         setErrorEvents(null);
       })
       .catch((err) => {
@@ -32,6 +35,23 @@ export function ExploreScreen() {
       })
       .finally(() => setLoadingEvents(false));
   }, []);
+
+  const handleEnroll = async (projectId: number) => {
+    setEnrollingEventId(projectId);
+    try {
+      await apiRequest('/enrollments', {
+        method: 'POST',
+        body: JSON.stringify({ projectId })
+      });
+      alert('Te has inscrito exitosamente al evento');
+      // Aquí podrías actualizar el estado del evento o recargar
+    } catch (error) {
+      console.error('Error inscribiéndose:', error);
+      alert('Error al inscribirte. Puede que ya estés inscrito.');
+    } finally {
+      setEnrollingEventId(null);
+    }
+  };
 
   const getIcon = (category: string) => {
     switch (category) {
@@ -63,12 +83,13 @@ export function ExploreScreen() {
   };
 
   const filteredEvents = events.filter(event => {
-    const matchesSearch = event.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         event.organization.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesSearch = (event.title || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+                         ((event.organization || event.orgName || '') && (event.organization || event.orgName).toLowerCase().includes(searchQuery.toLowerCase()));
     const matchesCategory = selectedCategory === 'all' || event.category === selectedCategory;
     const matchesLocation = selectedLocation === 'all' || 
                            event.location.toLowerCase().includes(selectedLocation.toLowerCase());
-    const matchesDate = !selectedDate || event.date.includes(selectedDate.split('-').reverse().join(' '));
+    const eventDate = event.startDate ? new Date(event.startDate).toLocaleDateString('es-ES') : '';
+    const matchesDate = !selectedDate || eventDate.includes(selectedDate.split('-').reverse().join('/'));
     
     return matchesSearch && matchesCategory && matchesLocation && matchesDate;
   });
@@ -311,8 +332,12 @@ export function ExploreScreen() {
                           {event.difficulty}
                         </Badge>
                       </div>
-                      <Button size="sm">
-                        Unirse
+                      <Button 
+                        size="sm" 
+                        onClick={() => handleEnroll(event.id)}
+                        disabled={enrollingEventId === event.id}
+                      >
+                        {enrollingEventId === event.id ? 'Inscribiendo...' : 'Unirse'}
                       </Button>
                     </div>
                   </div>

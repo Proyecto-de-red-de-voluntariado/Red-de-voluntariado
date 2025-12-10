@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { apiRequest } from '../utils/api';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -32,6 +33,35 @@ import {
 
 export function NGODashboard() {
   const [activeTab, setActiveTab] = useState('overview');
+  const [showCreateEvent, setShowCreateEvent] = useState(false);
+  const [newEvent, setNewEvent] = useState({
+    title: '',
+    description: '',
+    location: '',
+    startDate: '',
+    endDate: '',
+    volunteersNeeded: 1,
+    category: 'cleanup'
+  });
+  const [loading, setLoading] = useState(false);
+  const [enrollments, setEnrollments] = useState<any[]>([]);
+  const [loadingEnrollments, setLoadingEnrollments] = useState(false);
+
+  useEffect(() => {
+    loadEnrollments();
+  }, []);
+
+  const loadEnrollments = async () => {
+    setLoadingEnrollments(true);
+    try {
+      const data = await apiRequest('/enrollments');
+      setEnrollments(Array.isArray(data) ? data : []);
+    } catch (error) {
+      console.error('Error cargando inscripciones:', error);
+    } finally {
+      setLoadingEnrollments(false);
+    }
+  };
   
   const ngoData = {
     name: 'Fundación Verde Futuro',
@@ -140,14 +170,87 @@ export function NGODashboard() {
     }
   ];
 
-  const approveApplication = (applicationId: number) => {
-    console.log('Aprobar aplicación:', applicationId);
-    // Aquí implementarías la lógica para aprobar
+  const handleCreateEvent = async () => {
+    if (!newEvent.title || !newEvent.description || !newEvent.location || !newEvent.startDate || !newEvent.endDate || !newEvent.category) {
+      alert('Por favor completa todos los campos obligatorios, incluyendo la categoría');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      await apiRequest('/projects', {
+        method: 'POST',
+        body: JSON.stringify({
+          title: newEvent.title,
+          description: newEvent.description,
+          location: newEvent.location,
+          startDate: new Date(newEvent.startDate),
+          endDate: new Date(newEvent.endDate),
+          volunteersNeeded: newEvent.volunteersNeeded,
+          category: newEvent.category
+        })
+      });
+      
+      setNewEvent({
+        title: '',
+        description: '',
+        location: '',
+        startDate: '',
+        endDate: '',
+        volunteersNeeded: 1,
+        category: ''
+      });
+      setShowCreateEvent(false);
+      alert('Evento creado exitosamente');
+      // Aquí podrías recargar la lista de eventos
+    } catch (error) {
+      console.error('Error creando evento:', error);
+      alert('Error al crear el evento');
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const rejectApplication = (applicationId: number) => {
-    console.log('Rechazar aplicación:', applicationId);
-    // Aquí implementarías la lógica para rechazar
+  const approveApplication = async (applicationId: number) => {
+    try {
+      await apiRequest(`/enrollments/${applicationId}/status`, {
+        method: 'POST',
+        body: JSON.stringify({ status: 'approved' })
+      });
+      alert('Inscripción aprobada');
+      loadEnrollments(); // Recargar lista
+    } catch (error) {
+      console.error('Error aprobando:', error);
+      alert('Error al aprobar la inscripción');
+    }
+  };
+
+  const rejectApplication = async (applicationId: number) => {
+    try {
+      await apiRequest(`/enrollments/${applicationId}/status`, {
+        method: 'POST',
+        body: JSON.stringify({ status: 'rejected' })
+      });
+      alert('Inscripción rechazada');
+      loadEnrollments(); // Recargar lista
+    } catch (error) {
+      console.error('Error rechazando:', error);
+      alert('Error al rechazar la inscripción');
+    }
+  };
+
+  const completeEvent = async (applicationId: number) => {
+    try {
+      await apiRequest(`/enrollments/${applicationId}/status`, {
+        method: 'POST',
+        body: JSON.stringify({ status: 'completed' })
+      });
+      alert('Evento completado y certificado emitido');
+      loadEnrollments(); // Recargar lista
+    } catch (error) {
+      console.error('Error completando evento:', error);
+      alert('Error al completar el evento');
+    }
   };
 
   const generateCertificate = (volunteerId: number, eventId: number) => {
@@ -163,10 +266,101 @@ export function NGODashboard() {
           <h2 className="text-2xl font-bold">Panel de Gestión</h2>
           <p className="text-muted-foreground">Gestiona tu organización y eventos</p>
         </div>
-        <Button>
-          <Plus className="h-4 w-4 mr-2" />
-          Crear Evento
-        </Button>
+        <Dialog open={showCreateEvent} onOpenChange={setShowCreateEvent}>
+          <DialogTrigger asChild>
+            <Button>
+              <Plus className="h-4 w-4 mr-2" />
+              Crear Evento
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>Crear Nuevo Evento</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div>
+                <Label htmlFor="title">Título del Evento</Label>
+                <Input
+                  id="title"
+                  value={newEvent.title}
+                  onChange={(e) => setNewEvent({...newEvent, title: e.target.value})}
+                  placeholder="Ej: Limpieza de Playa"
+                />
+              </div>
+              <div>
+                <Label htmlFor="description">Descripción</Label>
+                <Textarea
+                  id="description"
+                  value={newEvent.description}
+                  onChange={(e) => setNewEvent({...newEvent, description: e.target.value})}
+                  placeholder="Describe el evento..."
+                />
+              </div>
+              <div>
+                <Label htmlFor="location">Ubicación</Label>
+                <Input
+                  id="location"
+                  value={newEvent.location}
+                  onChange={(e) => setNewEvent({...newEvent, location: e.target.value})}
+                  placeholder="Ej: Playa Pocitos, Montevideo"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="startDate">Fecha Inicio</Label>
+                  <Input
+                    id="startDate"
+                    type="date"
+                    value={newEvent.startDate}
+                    onChange={(e) => setNewEvent({...newEvent, startDate: e.target.value})}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="endDate">Fecha Fin</Label>
+                  <Input
+                    id="endDate"
+                    type="date"
+                    value={newEvent.endDate}
+                    onChange={(e) => setNewEvent({...newEvent, endDate: e.target.value})}
+                  />
+                </div>
+              </div>
+              <div>
+                <Label htmlFor="volunteersNeeded">Voluntarios Necesarios</Label>
+                <Input
+                  id="volunteersNeeded"
+                  type="number"
+                  min="1"
+                  value={newEvent.volunteersNeeded}
+                  onChange={(e) => setNewEvent({...newEvent, volunteersNeeded: parseInt(e.target.value) || 1})}
+                />
+              </div>
+              <div>
+                <Label htmlFor="category">Categoría</Label>
+                <select
+                  id="category"
+                  className="w-full p-2 border rounded"
+                  value={newEvent.category}
+                  onChange={(e) => setNewEvent({...newEvent, category: e.target.value})}
+                >
+                  <option value="">Seleccionar categoría</option>
+                  <option value="cleanup">Limpieza</option>
+                  <option value="reforestation">Reforestación</option>
+                  <option value="recycling">Reciclaje</option>
+                  <option value="conservation">Conservación</option>
+                </select>
+              </div>
+              <div className="flex justify-end space-x-2">
+                <Button variant="outline" onClick={() => setShowCreateEvent(false)}>
+                  Cancelar
+                </Button>
+                <Button onClick={handleCreateEvent} disabled={loading}>
+                  {loading ? 'Creando...' : 'Crear Evento'}
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
@@ -463,43 +657,58 @@ export function NGODashboard() {
         <TabsContent value="volunteers" className="mt-6">
           <Card>
             <CardHeader>
-              <CardTitle>Gestión de Voluntarios</CardTitle>
+              <CardTitle>Gestión de Inscripciones</CardTitle>
             </CardHeader>
             <CardContent>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Voluntario</TableHead>
-                    <TableHead>Evento</TableHead>
-                    <TableHead>Rating</TableHead>
-                    <TableHead>Eventos Completados</TableHead>
-                    <TableHead>Acciones</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {pendingApplications.map((app) => (
-                    <TableRow key={app.id}>
-                      <TableCell className="font-medium">{app.volunteer}</TableCell>
-                      <TableCell>{app.event}</TableCell>
-                      <TableCell>
-                        <div className="flex items-center">
-                          <Star className="h-3 w-3 fill-yellow-400 text-yellow-400 mr-1" />
-                          {app.rating}
-                        </div>
-                      </TableCell>
-                      <TableCell>{app.completedEvents}</TableCell>
-                      <TableCell>
-                        <div className="flex space-x-2">
-                          <Button size="sm" onClick={() => generateCertificate(app.id, 1)}>
-                            <Download className="h-3 w-3 mr-1" />
-                            Certificado
+              {loadingEnrollments && (
+                <div className="text-center py-6 text-muted-foreground">Cargando inscripciones...</div>
+              )}
+              {!loadingEnrollments && enrollments.length === 0 && (
+                <div className="text-center py-6 text-muted-foreground">No hay inscripciones pendientes.</div>
+              )}
+              <div className="space-y-4">
+                {enrollments.map((enrollment) => (
+                  <div key={enrollment.id} className="flex items-center justify-between p-4 border rounded-lg">
+                    <div>
+                      <h4 className="font-medium">
+                        {enrollment.volunteer.name} {enrollment.volunteer.lastName}
+                      </h4>
+                      <p className="text-sm text-muted-foreground">{enrollment.project.title}</p>
+                      <div className="flex items-center space-x-2 mt-1">
+                        <Badge variant={enrollment.status === 'approved' ? 'default' : enrollment.status === 'rejected' ? 'destructive' : 'secondary'}>
+                          {enrollment.status === 'pending' && 'Pendiente'}
+                          {enrollment.status === 'approved' && 'Aprobado'}
+                          {enrollment.status === 'rejected' && 'Rechazado'}
+                          {enrollment.status === 'completed' && 'Completado'}
+                        </Badge>
+                        <span className="text-xs text-muted-foreground">
+                          {new Date(enrollment.createdAt).toLocaleDateString()}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex space-x-2">
+                      {enrollment.status === 'pending' && (
+                        <>
+                          <Button size="sm" onClick={() => approveApplication(enrollment.id)}>
+                            <UserCheck className="h-3 w-3 mr-1" />
+                            Aprobar
                           </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                          <Button size="sm" variant="outline" onClick={() => rejectApplication(enrollment.id)}>
+                            <UserX className="h-3 w-3 mr-1" />
+                            Rechazar
+                          </Button>
+                        </>
+                      )}
+                      {enrollment.status === 'approved' && (
+                        <Button size="sm" onClick={() => completeEvent(enrollment.id)}>
+                          <Award className="h-3 w-3 mr-1" />
+                          Completar Evento
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
             </CardContent>
           </Card>
         </TabsContent>

@@ -8,7 +8,7 @@
 
 ### **Servidor**
 - ✅ **Compilación:** Exitosa
-- ✅ **Servidor corriendo:** `http://localhost:3000`
+- ✅ **Servidor corriendo:** `http://localhost:3003`
 - ✅ **Hot-reload:** Activo (cambios automáticos)
 - ✅ **Base de datos:** SQLite configurada en `prisma/dev.db`
 
@@ -88,7 +88,7 @@ red-voluntariado-backend/
 DATABASE_URL="file:./prisma/dev.db"
 JWT_SECRET="your-super-secret-jwt-key-change-this-in-production"
 JWT_EXPIRES_IN="7d"
-PORT=3000
+PORT=3003
 NODE_ENV="development"
 ```
 
@@ -208,7 +208,7 @@ module.exports = {
 
 ```bash
 # Ver servidor funcionando
-http://localhost:3000
+http://localhost:3003
 
 # Regenerar Prisma Client
 npx prisma generate

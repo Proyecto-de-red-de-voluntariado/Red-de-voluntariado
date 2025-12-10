@@ -62,7 +62,7 @@ export class ProjectsService {
 
   async create(dto: CreateProjectDto) {
     // Validación extra
-    if (!dto.title || !dto.description || !dto.location || !dto.startDate || !dto.endDate || !dto.volunteersNeeded || !dto.status || !dto.orgId) {
+    if (!dto.title || !dto.description || !dto.location || !dto.startDate || !dto.endDate || !dto.volunteersNeeded) {
       throw new BadRequestException('Faltan campos obligatorios');
     }
     // Persistencia
@@ -74,7 +74,7 @@ export class ProjectsService {
         startDate: new Date(dto.startDate),
         endDate: new Date(dto.endDate),
         volunteersNeeded: dto.volunteersNeeded,
-        status: dto.status,
+        status: dto.status || 'active',
         category: dto.category ?? null,
         orgId: dto.orgId,
       },

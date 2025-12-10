@@ -13,8 +13,9 @@ export class CreateCertificateDto {
   @IsInt()
   projectId: number;
 
+  @IsOptional()
   @IsInt()
-  orgId: number;
+  orgId?: number;
 
   @IsOptional()
   @IsString()

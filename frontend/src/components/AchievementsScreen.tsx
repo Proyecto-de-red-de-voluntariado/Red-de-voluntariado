@@ -6,6 +6,7 @@ import { Badge } from './ui/badge';
 import { Progress } from './ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import { Award, Trophy, Download, Star, Leaf, TreePine, Recycle, Droplets, Heart, Users, Calendar, Target } from 'lucide-react';
+import { CertificateGenerator } from './CertificateGenerator';
 
 export function AchievementsScreen() {
   const [activeTab, setActiveTab] = useState('badges');
@@ -76,6 +77,7 @@ export function AchievementsScreen() {
   const [certificates, setCertificates] = useState<any[]>([]);
   const [loadingCertificates, setLoadingCertificates] = useState(false);
   const [errorCertificates, setErrorCertificates] = useState<string | null>(null);
+  const [selectedCertificate, setSelectedCertificate] = useState<any | null>(null);
 
   useEffect(() => {
     setLoadingCertificates(true);
@@ -110,6 +112,21 @@ export function AchievementsScreen() {
       default: return 'bg-gray-100 text-gray-700';
     }
   };
+
+  const mapCertificateData = (cert: any) => ({
+    id: cert.id,
+    volunteerName: cert.volunteerName || 'Nombre del Voluntario',
+    volunteerEmail: cert.volunteerEmail || 'email@ejemplo.com',
+    eventTitle: cert.title || cert.name || cert.eventTitle,
+    eventDate: cert.date || cert.issuedAt || new Date().toLocaleDateString(),
+    eventLocation: cert.location || 'Ubicación del Evento',
+    organizationName: cert.organization || cert.orgName || 'ONG Ambiental',
+    organizationLogo: cert.logo,
+    hoursCompleted: cert.hours || cert.hoursCompleted || cert.requiredHours || 0,
+    certificateType: cert.type || cert.certificateType || 'participation',
+    issueDate: cert.date || cert.issuedAt || new Date().toLocaleDateString(),
+    certificateNumber: cert.certificateNumber || `CERT-${cert.id}`,
+  });
 
   return (
     <div className="space-y-6">
@@ -230,7 +247,7 @@ export function AchievementsScreen() {
                         {(certificate.type || certificate.certificateType) === 'leadership' && 'Liderazgo'}
                         {(certificate.type || certificate.certificateType) === 'excellence' && 'Excelencia'}
                       </Badge>
-                      <Button size="sm" variant="outline">
+                      <Button size="sm" variant="outline" onClick={() => setSelectedCertificate(certificate)}>
                         <Download className="h-3 w-3 mr-1" />
                         PDF
                       </Button>
@@ -364,6 +381,21 @@ export function AchievementsScreen() {
           </div>
         </TabsContent>
       </Tabs>
+
+      {selectedCertificate && (
+        <div className="mt-6">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-lg font-semibold">Generar Certificado</h3>
+            <Button variant="outline" onClick={() => setSelectedCertificate(null)}>
+              Cerrar
+            </Button>
+          </div>
+          <CertificateGenerator
+            certificate={mapCertificateData(selectedCertificate)}
+            onDownload={() => console.log('Certificado descargado')}
+          />
+        </div>
+      )}
     </div>
   );
 }

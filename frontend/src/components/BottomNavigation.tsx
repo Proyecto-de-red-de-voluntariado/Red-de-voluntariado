@@ -3,17 +3,26 @@ import { Home, Search, Plus, Award, MessageSquare, User } from "lucide-react";
 interface BottomNavigationProps {
   currentTab: string;
   onTabChange: (tab: string) => void;
+  userType?: 'volunteer' | 'ngo';
 }
 
-export function BottomNavigation({ currentTab, onTabChange }: BottomNavigationProps) {
-  const tabs = [
+export function BottomNavigation({ currentTab, onTabChange, userType = 'volunteer' }: BottomNavigationProps) {
+  const baseTabs = [
     { id: 'home', icon: Home, label: 'Inicio' },
     { id: 'explore', icon: Search, label: 'Explorar' },
-    { id: 'create', icon: Plus, label: 'Crear' },
     { id: 'achievements', icon: Award, label: 'Logros' },
     { id: 'forum', icon: MessageSquare, label: 'Foro' },
     { id: 'profile', icon: User, label: 'Perfil' }
   ];
+
+  // Solo ONGs ven la pestaña Crear
+  const tabs = userType === 'ngo'
+    ? [
+        ...baseTabs.slice(0, 2),
+        { id: 'create', icon: Plus, label: 'Crear' },
+        ...baseTabs.slice(2)
+      ]
+    : baseTabs;
 
   return (
     <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-border z-50">

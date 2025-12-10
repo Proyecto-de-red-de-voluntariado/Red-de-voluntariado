@@ -27,6 +27,6 @@ export class ProjectsController {
       return { error: 'Solo ONGs pueden crear proyectos.' };
     }
     // orgId se toma del JWT
-    return this.projectsService.create({ ...dto, orgId: req.user.userId });
+    return this.projectsService.create({ ...dto, orgId: req.user.userId, status: 'active' });
   }
 }

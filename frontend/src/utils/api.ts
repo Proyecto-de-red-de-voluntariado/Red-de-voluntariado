@@ -1,6 +1,6 @@
 // src/utils/api.ts
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3003/api';
 
 export async function apiRequest(endpoint: string, options: RequestInit = {}) {
   // Asegura que endpoint comience con /
@@ -8,6 +8,7 @@ export async function apiRequest(endpoint: string, options: RequestInit = {}) {
   const response = await fetch(url, {
     headers: {
       'Content-Type': 'application/json',
+      ...authHeader(),
       ...(options.headers || {})
     },
     ...options

@@ -1,10 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
 import { Avatar, AvatarFallback } from './ui/avatar';
 import { Download, Award, Calendar, Clock, MapPin, Leaf } from 'lucide-react';
 import { apiRequest } from '../utils/api';
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
 
 interface Certificate {
   id: string;
@@ -31,6 +33,7 @@ export function CertificateGenerator({ certificate, onDownload }: CertificateGen
   const [cert, setCert] = useState<Certificate | null>(certificate || null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const certificateRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!certificate?.id) return;
@@ -82,16 +85,46 @@ export function CertificateGenerator({ certificate, onDownload }: CertificateGen
 
   const typeInfo = getCertificateTypeInfo(cert.certificateType);
 
-  const handleDownloadPDF = () => {
-    // Aquí implementarías la generación del PDF
-    console.log('Generando PDF para certificado:', cert.id);
-    if (onDownload) onDownload();
+  const handleDownloadPDF = async () => {
+    if (!certificateRef.current) return;
+
+    try {
+      const canvas = await html2canvas(certificateRef.current, {
+        scale: 2,
+        useCORS: true,
+        allowTaint: true,
+      });
+      const imgData = canvas.toDataURL('image/png');
+      const pdf = new jsPDF('p', 'mm', 'a4');
+      const imgWidth = 210;
+      const pageHeight = 295;
+      const imgHeight = (canvas.height * imgWidth) / canvas.width;
+      let heightLeft = imgHeight;
+
+      let position = 0;
+
+      pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+      heightLeft -= pageHeight;
+
+      while (heightLeft >= 0) {
+        position = heightLeft - imgHeight;
+        pdf.addPage();
+        pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+        heightLeft -= pageHeight;
+      }
+
+      pdf.save(`certificado-${cert?.certificateNumber || 'voluntariado'}.pdf`);
+      if (onDownload) onDownload();
+    } catch (error) {
+      console.error('Error generando PDF:', error);
+      setError('Error al generar el PDF');
+    }
   };
 
   return (
     <div className="space-y-4">
       {/* Certificate Preview */}
-      <Card className={`${typeInfo.color} border-2`}>
+      <Card ref={certificateRef} className={`${typeInfo.color} border-2`}>
         <CardContent className="p-8">
           {/* Header */}
           <div className="text-center mb-6">

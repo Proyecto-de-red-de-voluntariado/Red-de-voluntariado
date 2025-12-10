@@ -20,13 +20,15 @@ export class CreateProjectDto {
   @Min(1)
   volunteersNeeded: number;
 
-  @IsString()
-  status: string;
-
   @IsOptional()
   @IsString()
   category?: string;
 
+  @IsOptional()
+  @IsString()
+  status?: string;
+
+  @IsOptional()
   @IsInt()
-  orgId: number;
+  orgId?: number;
 }
